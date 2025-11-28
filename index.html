@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Игра "Найди пару"</title>
+    <style>
+        body {
+            font-family: 'Arial', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background: linear-gradient(135deg, #6a11cb 0%, #2575fc 100%);
+            color: white;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+        
+        h1 {
+            text-align: center;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+        }
+        
+        #score {
+            font-size: 24px;
+            margin-bottom: 20px;
+            background: rgba(255, 255, 255, 0.2);
+            padding: 10px 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        
+        #game-board {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            max-width: 500px;
+            margin: 0 auto;
+        }
+        
+        .card {
+            width: 100px;
+            height: 100px;
+            background-color: #3498db;
+            border-radius: 8px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 24px;
+            cursor: pointer;
+            transform-style: preserve-3d;
+            transition: transform 0.5s;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+        }
+        
+        .card.flipped {
+            transform: rotateY(180deg);
+            background-color: #2ecc71;
+        }
+        
+        .card.matched {
+            background-color: #e74c3c;
+            cursor: default;
+        }
+        
+        .card-content {
+            backface-visibility: hidden;
+            transform: rotateY(180deg);
+        }
+        
+        #restart {
+            margin-top: 20px;
+            padding: 10px 20px;
+            font-size: 18px;
+            background-color: #e74c3c;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+        
+        #restart:hover {
+            background-color: #c0392b;
+        }
+        
+        .message {
+            margin-top: 20px;
+            font-size: 20px;
+            text-align: center;
+            padding: 10px;
+            border-radius: 5px;
+            background-color: rgba(255, 255, 255, 0.2);
+        }
+    </style>
+</head>
+<body>
+    <h1>Найди пару</h1>
+    <div id="score">Очки: 0</div>
+    <div id="game-board"></div>
+    <button id="restart">Новая игра</button>
+    <div id="message" class="message"></div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const gameBoard = document.getElementById('game-board');
+            const scoreElement = document.getElementById('score');
+            const restartButton = document.getElementById('restart');
+            const messageElement = document.getElementById('message');
+            
+            let cards = [];
+            let flippedCards = [];
+            let matchedPairs = 0;
+            let score = 0;
+            let canFlip = true;
+            
+            // Символы для карточек
+            const symbols = ['🍎', '🍌', '🍒', '🍇', '🍊', '🍓', '🍉', '🥝'];
+            
+            // Инициализация игры
+            function initGame() {
+                // Очищаем игровое поле
+                gameBoard.innerHTML = '';
+                flippedCards = [];
+                matchedPairs = 0;
+                score = 0;
+                scoreElement.textContent = `Очки: ${score}`;
+                messageElement.textContent = '';
+                canFlip = true;
+                
+                // Создаем пары символов
+                let cardSymbols = [...symbols, ...symbols];
+                
+                // Перемешиваем карточки
+                cardSymbols = shuffleArray(cardSymbols);
+                
+                // Создаем карточки
+                cards = cardSymbols.map((symbol, index) => {
+                    const card = document.createElement('div');
+                    card.className = 'card';
+                    card.dataset.index = index;
+                    card.dataset.symbol = symbol;
+                    
+                    const cardContent = document.createElement('div');
+                    cardContent.className = 'card-content';
+                    cardContent.textContent = symbol;
+                    
+                    card.appendChild(cardContent);
+                    
+                    card.addEventListener('click', flipCard);
+                    
+                    gameBoard.appendChild(card);
+                    
+                    return {
+                        element: card,
+                        symbol: symbol,
+                        flipped: false,
+                        matched: false
+                    };
+                });
+            }
+            
+            // Перемешивание массива
+            function shuffleArray(array) {
+                for (let i = array.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [array[i], array[j]] = [array[j], array[i]];
+                }
+                return array;
+            }
+            
+            // Переворот карточки
+            function flipCard() {
+                if (!canFlip) return;
+                
+                const cardIndex = parseInt(this.dataset.index);
+                const card = cards[cardIndex];
+                
+                // Если карточка уже перевернута или совпала, игнорируем клик
+                if (card.flipped || card.matched) return;
+                
+                // Переворачиваем карточку
+                card.flipped = true;
+                this.classList.add('flipped');
+                flippedCards.push(card);
+                
+                // Если перевернуто две карточки, проверяем на совпадение
+                if (flippedCards.length === 2) {
+                    canFlip = false;
+                    checkForMatch();
+                }
+            }
+            
+            // Проверка на совпадение
+            function checkForMatch() {
+                const [card1, card2] = flippedCards;
+                
+                if (card1.symbol === card2.symbol) {
+                    // Карточки совпали
+                    card1.matched = true;
+                    card2.matched = true;
+                    card1.element.classList.add('matched');
+                    card2.element.classList.add('matched');
+                    
+                    matchedPairs++;
+                    score += 10;
+                    scoreElement.textContent = `Очки: ${score}`;
+                    
+                    flippedCards = [];
+                    canFlip = true;
+                    
+                    // Проверяем, завершена ли игра
+                    if (matchedPairs === symbols.length) {
+                        setTimeout(() => {
+                            messageElement.textContent = 'Поздравляем! Вы нашли все пары!';
+                        }, 500);
+                    }
+                } else {
+                    // Карточки не совпали
+                    setTimeout(() => {
+                        card1.flipped = false;
+                        card2.flipped = false;
+                        card1.element.classList.remove('flipped');
+                        card2.element.classList.remove('flipped');
+                        
+                        flippedCards = [];
+                        canFlip = true;
+                        
+                        // Штраф за неверную пару
+                        score = Math.max(0, score - 2);
+                        scoreElement.textContent = `Очки: ${score}`;
+                    }, 1000);
+                }
+            }
+            
+            // Обработчик кнопки перезапуска
+            restartButton.addEventListener('click', initGame);
+            
+            // Запускаем игру при загрузке
+            initGame();
+        });
+    </script>
+</body>
+</html>
